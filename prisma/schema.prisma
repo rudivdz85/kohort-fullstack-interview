@@ -26,6 +26,7 @@ model Campaign {
   name     String
   network  String
   platform String
+  starred  Boolean          @default(false)
   appId    Int
   app      App              @relation(fields: [appId], references: [id])
   metrics  CampaignMetric[]

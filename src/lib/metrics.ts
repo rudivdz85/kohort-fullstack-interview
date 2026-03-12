@@ -7,7 +7,7 @@ export function calculatePercentageChange(
   baseline: number
 ): number {
   if (baseline === 0) return 0;
-  return ((baseline - current) / baseline) * 100;
+  return ((current - baseline) / baseline) * 100;
 }
 
 /**
@@ -18,5 +18,5 @@ export function isThresholdBreached(
   changePercentage: number,
   thresholdPercentage: number
 ): boolean {
-  return changePercentage > thresholdPercentage;
+  return Math.abs(changePercentage) > thresholdPercentage;
 }

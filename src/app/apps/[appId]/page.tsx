@@ -9,6 +9,7 @@ interface CampaignSummary {
   name: string;
   network: string;
   platform: string;
+  starred: boolean;
   currentSpend: number;
   baselineSpend: number;
   spendChange: number;
@@ -25,6 +26,16 @@ interface CampaignSummary {
   baselineRevenue: number;
   revenueChange: number;
   revenueBreached: boolean;
+}
+
+interface CampaignsResponse {
+  appName: string;
+  campaigns: CampaignSummary[];
+}
+
+interface StarResponse {
+  id: number;
+  starred: boolean;
 }
 
 const THRESHOLD = 10;
@@ -81,23 +92,67 @@ function MetricCell({
   );
 }
 
+/** Sort starred campaigns to the top, then alphabetically by name. */
+function sortCampaigns(campaigns: CampaignSummary[]): CampaignSummary[] {
+  return [...campaigns].sort((a, b) => {
+    if (a.starred !== b.starred) return a.starred ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+}
+
 export default function AppDetailPage() {
   const params = useParams();
   const [campaigns, setCampaigns] = useState<CampaignSummary[]>([]);
   const [appName, setAppName] = useState('');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`/api/apps/${params.appId}/campaigns`)
-      .then((res) => res.json())
-      .then((data) => {
+    async function fetchCampaigns() {
+      try {
+        const res = await fetch(`/api/apps/${params.appId}/campaigns`);
+
+        if (!res.ok) {
+          setError('Failed to load campaigns');
+          return;
+        }
+
+        const data: CampaignsResponse = await res.json();
         setAppName(data.appName);
         setCampaigns(data.campaigns);
+      } catch {
+        setError('Unable to connect to the server');
+      } finally {
         setLoading(false);
-      });
+      }
+    }
+
+    fetchCampaigns();
   }, [params.appId]);
 
+  async function toggleStar(campaignId: number) {
+    const res = await fetch(
+      `/api/apps/${params.appId}/campaigns/${campaignId}/star`,
+      { method: 'PATCH' }
+    );
+
+    if (!res.ok) {
+      setError('Failed to update campaign star');
+      return;
+    }
+
+    const { starred }: StarResponse = await res.json();
+
+    setCampaigns((prev) =>
+      sortCampaigns(
+        prev.map((c) => (c.id === campaignId ? { ...c, starred } : c))
+      )
+    );
+  }
+
   if (loading) return <p className="p-8">Loading...</p>;
+
+  if (error) return <p className="p-8 text-red-600">{error}</p>;
 
   return (
     <main className="max-w-7xl mx-auto p-8">
@@ -117,13 +172,14 @@ export default function AppDetailPage() {
           <table className="w-full bg-white rounded-lg border text-sm">
             <thead>
               <tr className="border-b bg-gray-100">
-                <th className="p-2" colSpan={3}></th>
+                <th className="p-2" colSpan={4}></th>
                 <th className="text-center p-2 text-xs font-semibold uppercase tracking-wide text-gray-500" colSpan={3}>Spend</th>
                 <th className="text-center p-2 text-xs font-semibold uppercase tracking-wide text-gray-500" colSpan={3}>Installs</th>
                 <th className="text-center p-2 text-xs font-semibold uppercase tracking-wide text-gray-500" colSpan={3}>CPI</th>
                 <th className="text-center p-2 text-xs font-semibold uppercase tracking-wide text-gray-500" colSpan={3}>Revenue</th>
               </tr>
               <tr className="border-b bg-gray-50">
+                <th className="p-3 w-10"></th>
                 <th className="text-left p-3">Campaign</th>
                 <th className="text-left p-3">Network</th>
                 <th className="text-left p-3">Platform</th>
@@ -144,6 +200,15 @@ export default function AppDetailPage() {
             <tbody>
               {campaigns.map((c) => (
                 <tr key={c.id} className="border-b hover:bg-gray-50">
+                  <td className="p-3 text-center">
+                    <button
+                      onClick={() => toggleStar(c.id)}
+                      className="text-lg leading-none hover:scale-110 transition-transform"
+                      aria-label={c.starred ? 'Unstar campaign' : 'Star campaign'}
+                    >
+                      {c.starred ? '★' : '☆'}
+                    </button>
+                  </td>
                   <td className="p-3 font-mono text-xs">{c.name}</td>
                   <td className="p-3">{c.network}</td>
                   <td className="p-3">{c.platform}</td>

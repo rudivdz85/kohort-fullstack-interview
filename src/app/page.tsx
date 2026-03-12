@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
-interface App {
+interface AppListItem {
   id: number;
   name: string;
   companyName: string;
@@ -11,19 +11,35 @@ interface App {
 }
 
 export default function HomePage() {
-  const [apps, setApps] = useState<App[]>([]);
+  const [apps, setApps] = useState<AppListItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch('/api/apps')
-      .then((res) => res.json())
-      .then((data) => {
+    async function fetchApps() {
+      try {
+        const res = await fetch('/api/apps');
+
+        if (!res.ok) {
+          setError('Failed to load apps');
+          return;
+        }
+
+        const data: AppListItem[] = await res.json();
         setApps(data);
+      } catch {
+        setError('Unable to connect to the server');
+      } finally {
         setLoading(false);
-      });
+      }
+    }
+
+    fetchApps();
   }, []);
 
   if (loading) return <p className="p-8">Loading...</p>;
+
+  if (error) return <p className="p-8 text-red-600">{error}</p>;
 
   return (
     <main className="max-w-3xl mx-auto p-8">
